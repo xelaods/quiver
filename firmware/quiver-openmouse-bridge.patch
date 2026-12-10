@@ -30,15 +30,6 @@
  
  tusb_desc_device_t desc_device = {
      .bLength = sizeof(tusb_desc_device_t),
-@@ -48,7 +63,7 @@
- 
-     .idVendor = USB_VID,
-     .idProduct = USB_PID,
--    .bcdDevice = 0x0100,
-+    .bcdDevice = 0x0101,
- 
-     .iManufacturer = 0x01,
-     .iProduct = 0x02,
 @@ -58,39 +73,45 @@
  };
  
@@ -95,7 +86,7 @@
  #else
      "RP2040",  // 1: Manufacturer
  #endif
--    "HID Remapper XXXX",  // 2: Product
+-    "HID Remapper Quiver3 XXXX",  // 2: Product
 +    "VXE NordicMouse 1K Dongle",  // 2: Product
      "123456789012",       // 3: Serial Number
  };
