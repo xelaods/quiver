@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'firmware/**'
+      - 'main.js'
+      - 'src/remapper.js'
       - '.github/workflows/firmware-bridge.yml'
   workflow_dispatch:
 
@@ -34,4 +36,19 @@ jobs:
         with:
           name: quiver-openmouse-rp2040-pizero
           path: upstream/firmware/build/remapper.uf2
+
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quiver-openmouse-windows
+          path: dist/*.zip
 
