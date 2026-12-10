@@ -20,10 +20,8 @@ jobs:
           git clone https://github.com/jfedor2/hid-remapper.git upstream
           git -C upstream checkout 51ab8b367b810d1deb0d3e487e9b7fe8c7e9c24e
           git -C upstream submodule update --init --recursive
-          git -C upstream hash-object firmware/src/tinyusb_stuff.cc
-          python3 -c "from pathlib import Path; [(print(p, 'CR', p.read_bytes().count(bytes([13])), 'LF', p.read_bytes().count(bytes([10])))) for p in [Path('firmware/quiver-hid-remapper.patch'), Path('upstream/firmware/src/tinyusb_stuff.cc')]]"
-          git -C upstream apply "$GITHUB_WORKSPACE/firmware/quiver-hid-remapper.patch"
-          git -C upstream apply "$GITHUB_WORKSPACE/firmware/quiver-openmouse-bridge.patch"
+          git -C upstream apply --3way --verbose "$GITHUB_WORKSPACE/firmware/quiver-hid-remapper.patch"
+          git -C upstream apply --verbose "$GITHUB_WORKSPACE/firmware/quiver-openmouse-bridge.patch"
       - name: Install Arm toolchain
         run: |
           sudo apt-get update
