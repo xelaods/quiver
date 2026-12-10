@@ -50,7 +50,10 @@
     get name() { return this.device ? this.device.productName : ''; }
 
     static pick(devices) {
-      return devices.find((d) => d.collections.some((c) => c.usagePage === 0xff00));
+      return devices.find((d) =>
+        ((d.vendorId === 0xcafe && d.productId === 0xbaf2) ||
+         (d.vendorId === 0x3554 && d.productId === 0xf58a)) &&
+        d.collections.some((c) => c.usagePage === 0xff00 && c.usage === 0x0020));
     }
 
     async autoConnect() {
@@ -226,3 +229,5 @@
   global.Remapper = Remapper;
   global.encodeExpression = encodeExpression;
 })(window);
+
+
