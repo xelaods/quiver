@@ -30,3 +30,28 @@ cd firmware && mkdir build && cd build
 PICO_BOARD=waveshare_rp2040_pizero cmake ..
 make remapper          # build/remapper.uf2 ができます
 ```
+
+## OpenMouse 同時利用の実験版
+
+VXE R1 Pro 付属の 1K ドングル (`3554:F58A`) を RP2040-PiZero に挿したまま
+OpenMouse の設定画面を使うための追加パッチが
+`quiver-openmouse-bridge.patch` です。元の Quiver パッチを適用した後に
+この追加パッチを適用します。
+
+```sh
+git apply /path/to/quiver-hid-remapper.patch
+git apply /path/to/quiver-openmouse-bridge.patch
+```
+
+追加パッチは Quiver のマウス・キーボード／設定用 HID を維持し、
+別の FF02:0002 HID コレクションに届く Report ID 8 の入出力だけを
+接続中のドングルのインターフェース 1 へ転送します。
+PC 側に公開する VID/PID と製品名はこのドングルのものになります。
+PC にドングルを直接挿したときとは USB インターフェース構成が異なります。
+
+この追加パッチはソース上の適用確認までで、UF2 のビルドと実機確認は
+まだ完了していません。元の UF2 は上書きせずに保管してください。
+OpenMouse の読み取り・設定変更、Quiver の従来機能、ドングル抜き差しを
+実機で確認するまで常用版にはしません。
+
+
