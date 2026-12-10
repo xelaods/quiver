@@ -23,9 +23,9 @@ jobs:
           git -C upstream apply --3way --verbose "$GITHUB_WORKSPACE/firmware/quiver-hid-remapper.patch"
           git -C upstream apply --verbose "$GITHUB_WORKSPACE/firmware/quiver-openmouse-bridge.patch"
       - name: Install Arm toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+        uses: raspberrypi/pico-sdk-tools/installer@main
+        with:
+          only: arm-toolchain
       - name: Build RP2040-PiZero UF2
         run: |
           cmake -S upstream/firmware -B upstream/firmware/build -DPICO_BOARD=waveshare_rp2040_pizero
