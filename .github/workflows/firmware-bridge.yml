@@ -15,10 +15,6 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Arm toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - name: Apply Quiver and OpenMouse bridge patches
         run: |
           git clone https://github.com/jfedor2/hid-remapper.git upstream
@@ -28,6 +24,10 @@ jobs:
           python3 -c "from pathlib import Path; [(print(p, 'CR', p.read_bytes().count(bytes([13])), 'LF', p.read_bytes().count(bytes([10])))) for p in [Path('firmware/quiver-hid-remapper.patch'), Path('upstream/firmware/src/tinyusb_stuff.cc')]]"
           git -C upstream apply "$GITHUB_WORKSPACE/firmware/quiver-hid-remapper.patch"
           git -C upstream apply "$GITHUB_WORKSPACE/firmware/quiver-openmouse-bridge.patch"
+      - name: Install Arm toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - name: Build RP2040-PiZero UF2
         run: |
           cmake -S upstream/firmware -B upstream/firmware/build -DPICO_BOARD=waveshare_rp2040_pizero
