@@ -3,7 +3,12 @@ const path = require('path');
 const crypto = require('crypto');
 const { createApi } = require('./api');
 
-const VENDOR_ID = 0xcafe; // HID Remapper
+// The standalone firmware keeps CAFE:BAF2. A combined ATK/Quiver firmware
+// advertises the receiver identity but retains Quiver's FF00:0020 collection.
+const REMAPPER_IDS = new Set(['51966:47858', '13652:62858']);
+const isRemapper = (device) => device &&
+  REMAPPER_IDS.has(`${device.vendorId}:${device.productId}`) &&
+  device.collections?.some((c) => c.usagePage === 0xff00 && c.usage === 0x0020);
 const ICON = path.join(__dirname, 'build', 'icon.png');
 
 let win = null;
@@ -67,12 +72,12 @@ function createWindow() {
   // WebHID: デバイス選択ダイアログの代わりに HID Remapper を自動で選ぶ
   ses.on('select-hid-device', (event, details, callback) => {
     event.preventDefault();
-    const d = details.deviceList.find((x) => x.vendorId === VENDOR_ID) || details.deviceList[0];
+    const d = details.deviceList.find(isRemapper);
     callback(d ? d.deviceId : '');
   });
   ses.setPermissionCheckHandler((_wc, permission) =>
     permission === 'hid' || permission === 'clipboard-sanitized-write' || permission === 'media');
-  ses.setDevicePermissionHandler((details) => details.deviceType === 'hid' && details.device.vendorId === VENDOR_ID);
+  ses.setDevicePermissionHandler((details) => details.deviceType === 'hid' && isRemapper(details.device));
 
   // 画面キャプチャ：選択ダイアログを出さず、設定で選んだ画面をそのまま使う
   ses.setDisplayMediaRequestHandler(async (_req, callback) => {
@@ -150,3 +155,5 @@ Menu.setApplicationMenu(null);
 app.whenReady().then(createWindow);
 app.on('before-quit', () => { quitting = true; api.stop(); });
 app.on('window-all-closed', () => app.quit());
+
+

@@ -1,0 +1,54 @@
+name: Build OpenMouse bridge firmware
+
+on:
+  pull_request:
+    paths:
+      - 'firmware/**'
+      - 'main.js'
+      - 'src/remapper.js'
+      - '.github/workflows/firmware-bridge.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Quiver and OpenMouse bridge patches
+        run: |
+          git clone https://github.com/jfedor2/hid-remapper.git upstream
+          git -C upstream checkout 51ab8b367b810d1deb0d3e487e9b7fe8c7e9c24e
+          git -C upstream submodule update --init --recursive
+          git -C upstream apply --3way --verbose "$GITHUB_WORKSPACE/firmware/quiver-hid-remapper.patch"
+          git -C upstream apply --verbose "$GITHUB_WORKSPACE/firmware/quiver-openmouse-bridge.patch"
+      - name: Install Arm toolchain
+        uses: raspberrypi/pico-sdk-tools/installer@main
+        with:
+          only: arm-toolchain
+      - name: Build RP2040-PiZero UF2
+        run: |
+          cmake -S upstream/firmware -B upstream/firmware/build -DPICO_BOARD=waveshare_rp2040_pizero
+          cmake --build upstream/firmware/build --target remapper --parallel 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quiver-openmouse-rp2040-pizero
+          path: upstream/firmware/build/remapper.uf2
+
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quiver-openmouse-windows
+          path: dist/*.zip
+
