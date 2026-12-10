@@ -1,0 +1,232 @@
+--- a/firmware/src/tinyusb_stuff.cc
++++ b/firmware/src/tinyusb_stuff.cc
+@@ -32,10 +32,25 @@
+ #include "platform.h"
+ #include "remapper.h"
+ 
+-// These IDs are bogus. If you want to distribute any hardware using this,
+-// you will have to get real ones.
+-#define USB_VID 0xCAFE
+-#define USB_PID 0xBAF2
++// OpenMouse identifies the R1 Pro receiver by VID/PID and the FF02:0002
++// collection. This identity is for the RP2040 bridge, never the real receiver.
++#define USB_VID 0x3554
++#define USB_PID 0xF58A
++
++// The receiver's interface 1 FF02 collection, as reported by USBTreeView.
++// Report 8 carries 16 data bytes in each direction.
++const uint8_t atk_config_report_descriptor[] = {
++    0x06, 0x02, 0xff, 0x09, 0x02, 0xa1, 0x01,
++    0x85, 0x08, 0x15, 0x00, 0x26, 0xff, 0x00,
++    0x75, 0x08, 0x95, 0x10, 0x09, 0x02, 0x81, 0x00,
++    0x09, 0x02, 0x91, 0x00, 0xc0,
++};
++
++void atk_proxy_set_report(uint8_t report_id, hid_report_type_t report_type,
++                          uint8_t const* buffer, uint16_t len);
++
++// OpenMouse currently resolves this receiver via its VID/PID and FF02
++// collection. Keep this build private to the user's own receiver.
+ 
+ tusb_desc_device_t desc_device = {
+     .bLength = sizeof(tusb_desc_device_t),
+@@ -48,7 +63,7 @@
+ 
+     .idVendor = USB_VID,
+     .idProduct = USB_PID,
+-    .bcdDevice = 0x0100,
++    .bcdDevice = 0x0101,
+ 
+     .iManufacturer = 0x01,
+     .iProduct = 0x02,
+@@ -58,39 +73,45 @@
+ };
+ 
+ const uint8_t configuration_descriptor0[] = {
+-    TUD_CONFIG_DESCRIPTOR(1, 2, 0, TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_HID_DESC_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
++    TUD_CONFIG_DESCRIPTOR(1, 3, 0, TUD_CONFIG_DESC_LEN + 3 * TUD_HID_DESC_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
+     TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_KEYBOARD, our_descriptors[0].descriptor_length, 0x81, CFG_TUD_HID_EP_BUFSIZE, 1),
+     TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_NONE, config_report_descriptor_length, 0x83, CFG_TUD_HID_EP_BUFSIZE, 1),
++    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(atk_config_report_descriptor), 0x84, CFG_TUD_HID_EP_BUFSIZE, 1),
+ };
+ 
+ const uint8_t configuration_descriptor1[] = {
+-    TUD_CONFIG_DESCRIPTOR(1, 2, 0, TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_HID_DESC_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
++    TUD_CONFIG_DESCRIPTOR(1, 3, 0, TUD_CONFIG_DESC_LEN + 3 * TUD_HID_DESC_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
+     TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_KEYBOARD, our_descriptors[1].descriptor_length, 0x81, CFG_TUD_HID_EP_BUFSIZE, 1),
+     TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_NONE, config_report_descriptor_length, 0x83, CFG_TUD_HID_EP_BUFSIZE, 1),
++    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(atk_config_report_descriptor), 0x84, CFG_TUD_HID_EP_BUFSIZE, 1),
+ };
+ 
+ const uint8_t configuration_descriptor2[] = {
+-    TUD_CONFIG_DESCRIPTOR(1, 2, 0, TUD_CONFIG_DESC_LEN + TUD_HID_INOUT_DESC_LEN + TUD_HID_DESC_LEN, 0, 100),
++    TUD_CONFIG_DESCRIPTOR(1, 3, 0, TUD_CONFIG_DESC_LEN + TUD_HID_INOUT_DESC_LEN + 2 * TUD_HID_DESC_LEN, 0, 100),
+     TUD_HID_INOUT_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, our_descriptors[2].descriptor_length, 0x02, 0x81, CFG_TUD_HID_EP_BUFSIZE, 1),
+     TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_NONE, config_report_descriptor_length, 0x83, CFG_TUD_HID_EP_BUFSIZE, 1),
++    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(atk_config_report_descriptor), 0x84, CFG_TUD_HID_EP_BUFSIZE, 1),
+ };
+ 
+ const uint8_t configuration_descriptor3[] = {
+-    TUD_CONFIG_DESCRIPTOR(1, 2, 0, TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_HID_DESC_LEN, 0, 100),
++    TUD_CONFIG_DESCRIPTOR(1, 3, 0, TUD_CONFIG_DESC_LEN + 3 * TUD_HID_DESC_LEN, 0, 100),
+     TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, our_descriptors[3].descriptor_length, 0x81, CFG_TUD_HID_EP_BUFSIZE, 1),
+     TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_NONE, config_report_descriptor_length, 0x83, CFG_TUD_HID_EP_BUFSIZE, 1),
++    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(atk_config_report_descriptor), 0x84, CFG_TUD_HID_EP_BUFSIZE, 1),
+ };
+ 
+ const uint8_t configuration_descriptor4[] = {
+-    TUD_CONFIG_DESCRIPTOR(1, 2, 0, TUD_CONFIG_DESC_LEN + TUD_HID_INOUT_DESC_LEN + TUD_HID_DESC_LEN, 0, 100),
++    TUD_CONFIG_DESCRIPTOR(1, 3, 0, TUD_CONFIG_DESC_LEN + TUD_HID_INOUT_DESC_LEN + 2 * TUD_HID_DESC_LEN, 0, 100),
+     TUD_HID_INOUT_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, our_descriptors[4].descriptor_length, 0x02, 0x81, CFG_TUD_HID_EP_BUFSIZE, 1),
+     TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_NONE, config_report_descriptor_length, 0x83, CFG_TUD_HID_EP_BUFSIZE, 1),
++    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(atk_config_report_descriptor), 0x84, CFG_TUD_HID_EP_BUFSIZE, 1),
+ };
+ 
+ const uint8_t configuration_descriptor5[] = {
+-    TUD_CONFIG_DESCRIPTOR(1, 2, 0, TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_HID_DESC_LEN, 0, 100),
++    TUD_CONFIG_DESCRIPTOR(1, 3, 0, TUD_CONFIG_DESC_LEN + 3 * TUD_HID_DESC_LEN, 0, 100),
+     TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, our_descriptors[5].descriptor_length, 0x81, CFG_TUD_HID_EP_BUFSIZE, 1),
+     TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_NONE, config_report_descriptor_length, 0x83, CFG_TUD_HID_EP_BUFSIZE, 1),
++    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(atk_config_report_descriptor), 0x84, CFG_TUD_HID_EP_BUFSIZE, 1),
+ };
+ 
+ const uint8_t* configuration_descriptors[] = {
+@@ -109,17 +130,13 @@
+ #else
+     "RP2040",  // 1: Manufacturer
+ #endif
+-    "HID Remapper XXXX",  // 2: Product
++    "VXE NordicMouse 1K Dongle",  // 2: Product
+     "123456789012",       // 3: Serial Number
+ };
+ 
+ // Invoked when received GET DEVICE DESCRIPTOR
+ // Application return pointer to descriptor
+ uint8_t const* tud_descriptor_device_cb() {
+-    if ((our_descriptor->vid != 0) && (our_descriptor->pid != 0)) {
+-        desc_device.idVendor = our_descriptor->vid;
+-        desc_device.idProduct = our_descriptor->pid;
+-    }
+     return (uint8_t const*) &desc_device;
+ }
+ 
+@@ -138,6 +155,8 @@
+         return our_descriptor->descriptor;
+     } else if (itf == 1) {
+         return config_report_descriptor;
++    } else if (itf == 2) {
++        return atk_config_report_descriptor;
+     }
+ 
+     return NULL;
+@@ -198,9 +217,10 @@
+ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t* buffer, uint16_t reqlen) {
+     if (itf == 0) {
+         return handle_get_report0(report_id, buffer, reqlen);
+-    } else {
++    } else if (itf == 1) {
+         return handle_get_report1(report_id, buffer, reqlen);
+     }
++    return 0;
+ }
+ 
+ void tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t const* buffer, uint16_t bufsize) {
+@@ -210,8 +230,10 @@
+             buffer++;
+         }
+         handle_set_report0(report_id, buffer, bufsize);
+-    } else {
++    } else if (itf == 1) {
+         handle_set_report1(report_id, buffer, bufsize);
++    } else if (itf == 2) {
++        atk_proxy_set_report(report_id, report_type, buffer, bufsize);
+     }
+ }
+ 
+--- a/firmware/src/remapper_single.cc
++++ b/firmware/src/remapper_single.cc
+@@ -1,4 +1,5 @@
+ #include <tusb.h>
++#include <cstring>
+ 
+ #include "pio_usb.h"
+ #include "usb_midi_host.h"
+@@ -10,6 +11,21 @@
+ #include "out_report.h"
+ #include "remapper.h"
+ #include "tick.h"
++
++// Only the attached VXE 1K receiver's vendor HID interface is proxied.
++// Quiver's existing report processing continues on every interface.
++static uint8_t atk_dev_addr = 0;
++static uint8_t atk_instance = 0;
++static bool atk_reply_pending = false;
++static uint8_t atk_reply[16];
++
++void atk_proxy_set_report(uint8_t report_id, hid_report_type_t report_type,
++                          uint8_t const* buffer, uint16_t len) {
++    if (atk_dev_addr && report_id == 0x08 &&
++        report_type == HID_REPORT_TYPE_OUTPUT && len == sizeof(atk_reply)) {
++        do_queue_out_report(buffer, len, report_id, atk_dev_addr, atk_instance, OutType::OUTPUT);
++    }
++}
+ 
+ static bool __no_inline_not_in_flash_func(manual_sof)(repeating_timer_t* rt) {
+     pio_usb_host_frame();
+@@ -46,6 +62,10 @@
+ 
+     reports_received = false;
+     tuh_task();
++    if (atk_reply_pending && tud_hid_n_ready(2) &&
++        tud_hid_n_report(2, 0x08, atk_reply, sizeof(atk_reply))) {
++        atk_reply_pending = false;
++    }
+     *new_report = reports_received;
+ }
+ 
+@@ -76,6 +96,12 @@
+     tuh_hid_itf_get_info(dev_addr, instance, &itf_info);
+     uint8_t itf_num = itf_info.desc.bInterfaceNumber;
+ 
++    if (vid == 0x3554 && pid == 0xF58A && itf_num == 1) {
++        atk_dev_addr = dev_addr;
++        atk_instance = instance;
++        atk_reply_pending = false;
++    }
++
+     descriptor_received_callback(vid, pid, desc_report, desc_len, (uint16_t) (dev_addr << 8) | instance, hub_port, itf_num);
+ 
+     tuh_hid_receive_report(dev_addr, instance);
+@@ -87,11 +113,20 @@
+ 
+ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
+     printf("tuh_hid_umount_cb\n");
++    if (dev_addr == atk_dev_addr && instance == atk_instance) {
++        atk_dev_addr = 0;
++        atk_reply_pending = false;
++    }
+     umount_callback(dev_addr, instance);
+ }
+ 
+ void report_received_callback(uint8_t dev_addr, uint8_t instance, uint8_t const* report, uint16_t len) {
+     if (len > 0) {
++        if (dev_addr == atk_dev_addr && instance == atk_instance &&
++            len == sizeof(atk_reply) + 1 && report[0] == 0x08) {
++            memcpy(atk_reply, report + 1, sizeof(atk_reply));
++            atk_reply_pending = true;
++        }
+         handle_received_report(report, len, (uint16_t) (dev_addr << 8) | instance);
+ 
+         reports_received = true;
+--- a/firmware/src/tusb_config_both/tusb_config.h
++++ b/firmware/src/tusb_config_both/tusb_config.h
+@@ -8,7 +8,7 @@
+ 
+ #define CFG_TUD_ENDPOINT0_SIZE 64
+ 
+-#define CFG_TUD_HID 2
++#define CFG_TUD_HID 3
+ #define CFG_TUD_CDC 0
+ #define CFG_TUD_MSC 0
+ #define CFG_TUD_MIDI 0
+
